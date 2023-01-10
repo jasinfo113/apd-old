@@ -7,7 +7,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class ContohNotifikasi extends Notification
+class ContohNotifikasi extends Notification implements ShouldQueue
 {
     use Queueable;
 
@@ -18,7 +18,7 @@ class ContohNotifikasi extends Notification
      */
     public function __construct()
     {
-        //
+        $this->broadcastOn();
     }
 
     /**
