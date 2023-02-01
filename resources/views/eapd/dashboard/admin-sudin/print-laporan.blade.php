@@ -3,12 +3,12 @@
 @section('content')
 
 
-@include('eapd.dashboard.komponen.breadcrumbs',[ 'halamanJudul'=>'Laporan','halaman'=>'laporan'])
+@include('eapd.dashboard.komponen.breadcrumbs',[ 'halamanJudul'=>'Print Laporan','halaman'=>'print-laporan'])
 @include('eapd.dashboard.komponen.marquee-informasi')
 
 <section class="content">
     <div class="container-fluid">
-        <livewire:eapd.layout.layout-statbox>
+        {{-- <livewire:eapd.layout.layout-statbox> --}}
             {{-- @include('eapd.dashboard.komponen.statbox') --}}
             <div class="row">
 

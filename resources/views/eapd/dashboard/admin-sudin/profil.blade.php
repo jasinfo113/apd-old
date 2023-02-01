@@ -1,10 +1,10 @@
-@extends('eapd.layouts.adminlte-dashboard',['title'=>'Profil Admin Sudin'])
+@extends('eapd.layouts.adminlte-dashboard',['title'=>'Profil Admin Sektor'])
 
 
 
 @section('content')
 
-@include('eapd.dashboard.komponen.breadcrumbs',['halamanJudul'=>'Profil Admin Sudin','halaman'=>'profil'])
+@include('eapd.dashboard.komponen.breadcrumbs',['halamanJudul'=>'Profil Admin Sektor','halaman'=>'profil'])
 
 <section class="content">
     <div class="container-fluid">
