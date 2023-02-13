@@ -4,19 +4,20 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 
-use App\Models\Eapd\Pegawai;
+use App\Models\Eapd\Mongodb\Pegawai;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Foundation\Auth\User as Authenticatable;
+use Jenssegers\Mongodb\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
+// untuk mongodb
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    // Jika ingin menggunakan file ini, taruh di folder Models
 
-    protected $table = 'user';
-    protected $keyType = 'string';
-    protected $primaryKey = 'userid';
+    use HasApiTokens,  Notifiable;
+
+    protected $collection = 'user';
 
     /**
      * The attributes that are mass assignable.
@@ -24,7 +25,7 @@ class User extends Authenticatable
      * @var array<int, string>
      */
     protected $fillable = [
-        'userid',
+        '_id',
         'password',
     ];
 
@@ -40,12 +41,12 @@ class User extends Authenticatable
 
     public function data()
     {
-        return $this->belongsTo(Pegawai::class, 'userid', 'id');
+        return $this->belongsTo(Pegawai::class,'_id');
     }
 
     public function getNamaAttribute()
     {
-        return Pegawai::where('id', '=', $this->userid)->first()->nama;
+        return Pegawai::where('_id', '=', $this->_id)->first()->nama;
     }
 
 }
