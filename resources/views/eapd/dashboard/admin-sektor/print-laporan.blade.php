@@ -1,14 +1,14 @@
-@extends('eapd.layouts.adminlte-dashboard',['title'=>'Laporan APD Admin Sudin'])
+@extends('eapd.layouts.adminlte-dashboard',['title'=>'Laporan APD Admin Sektor'])
 
 @section('content')
 
 
-@include('eapd.dashboard.komponen.breadcrumbs',[ 'halamanJudul'=>'Laporan APD','halaman'=>'laporan'])
+@include('eapd.dashboard.komponen.breadcrumbs',[ 'halamanJudul'=>'Print Laporan','halaman'=>'print-laporan'])
 @include('eapd.dashboard.komponen.marquee-informasi')
 
 <section class="content">
     <div class="container-fluid">
-        <livewire:eapd.layout.layout-statbox>
+        {{-- <livewire:eapd.layout.layout-statbox> --}}
             {{-- @include('eapd.dashboard.komponen.statbox') --}}
             <div class="row">
 
