@@ -14,6 +14,10 @@ use Throwable;
 class TabelJabatanTemplateSingle extends DataTableComponent
 {
 
+    // https://rappasoft.com/docs/laravel-livewire-tables/v2/misc/multiple-tables#content-setting-the-table-name-and-data
+    public string $tableName = "Table_Jabatan_Template_Single";
+    public array $Table_Jabatan_Template_Single = [];
+
     protected $index = 0;
 
     protected $listeners = [
@@ -37,23 +41,27 @@ class TabelJabatanTemplateSingle extends DataTableComponent
         $this->index = $this->page > 1 ? ($this->page - 1) * $this->perPage : 0;
 
         return [
-            Column::make('No')
-                ->format(fn()=>++$this->index),
-            Column::make("ID", "_id")
+            Column::make("ID Jabatan", "_id")
                 ->sortable()
-                ->searchable(),
-            Column::make("Nama", "nama_jabatan")
+                ->searchable(
+                    fn(Builder $query, string $kata_pencarian)=> $query->orWhere('_id','like','%'.$kata_pencarian.'%')
+                ),
+            Column::make("Nama Jabatan", "nama_jabatan")
                 ->sortable()
-                ->searchable(),
+                ->searchable(
+                    fn(Builder $query, string $kata_pencarian)=> $query->orWhere('nama_jabatan','like','%'.$kata_pencarian.'%')
+                ),
             LinkColumn::make('Tindakan')
                 ->title(fn()=>"Pilih")
                 ->attributes(function($row){
                     return [
                     'class' => 'btn btn-primary',
-                    'onclick' => '$emit("TabelJabatanTemplateSinglePilih","'.$row->id.'")'
+                    'onclick' => "Livewire.emit('TabelJabatanTemplateSinglePilih','".$row->id."')",
+                    'data-toggle' => "modal",
+                    'data-target' => "#modal-ubah-single-template-inputan-apd"
                     ];
                 })
-                ->location(fn()=>"#modal-ubah-single-template-inputan-apd")
+                ->location(fn()=>"#modal-ubah-single-template-inputan-apd")  
         ];
     }
     #endregion
