@@ -57,10 +57,13 @@ class TabelJabatanTemplateMulti extends DataTableComponent
     public function TerimaYangSudahTerpilih($value)
     {
         try{
+            error_log("terima yang sudah terpilih value count ".count($value));
+            $terpilih = [];
             foreach($value as $val)
             {
-                
+                array_push($terpilih,$val["id_jabatan"]);
             }
+            $this->setSelected($terpilih);
         }
         catch(Throwable $e)
         {
@@ -74,6 +77,7 @@ class TabelJabatanTemplateMulti extends DataTableComponent
 
 
         $this->emitUp('CardMultiTemplateTerimaJabatan',$this->getSelected());
+        $this->clearSelected();
     }
 
 }
