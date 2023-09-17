@@ -2,56 +2,27 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Model;
 
-// use Alexzvn\LaravelMongoNotifiable\Notifiable;
-
-use Alexzvn\LaravelMongoNotifiable\Notifiable;
-use App\Models\Eapd\Mongodb\Pegawai;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Jenssegers\Mongodb\Auth\User as Authenticatable;
-// use Illuminate\Notifications\Notifiable;
-
-use Laravel\Sanctum\HasApiTokens;
-
-// untuk mongodb
-class User extends Authenticatable
+class User extends Model
 {
-    // Jika ingin menggunakan file ini, taruh di folder Models
+    protected   $table = 'user',
+                $primaryKey = 'id_pegawai';
 
-    use HasApiTokens,  Notifiable;
-
-    protected $collection = 'user';
-    protected $connection = 'mongodb';
-
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array<int, string>
-     */
+    protected $timestamps = false;
+    
     protected $fillable = [
-        '_id',
-        'password',
+        'id_pegawai',
+        'password'
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var array<int, string>
-     */
     protected $hidden = [
         'password',
-        'remember_token',
+        'remember_token'
     ];
 
     public function data()
     {
-        return $this->belongsTo(Pegawai::class,'_id');
+        return $this->belongsTo(Pegawai::class, 'id_pegawai', 'id_pegawai');
     }
-
-    public function getNamaAttribute()
-    {
-        return Pegawai::where('_id', '=', $this->_id)->first()->nama;
-    }
-
 }
