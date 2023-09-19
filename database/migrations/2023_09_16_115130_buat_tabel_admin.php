@@ -16,7 +16,7 @@ return new class extends Migration
         if (!Schema::hasTable('admin')) {
             Schema::create('admin', function (Blueprint $table) {
                 $table->string('id')->primary()->comment('id untuk login');
-                $table->string('nama_akun')->nullable();
+                // $table->string('nama_akun')->nullable();
                 $table->string('password');
                 $table->rememberToken()->nullable();
             });
