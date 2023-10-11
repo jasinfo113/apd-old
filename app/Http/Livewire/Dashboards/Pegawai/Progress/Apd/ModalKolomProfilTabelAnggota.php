@@ -79,8 +79,8 @@ class ModalKolomProfilTabelAnggota extends Component
             $this->email = "-";
             $this->grup = "-";
             $this->error_time = now();
-            error_log('Modal profil @ Tabel Anggota Pegawai error '.$this->error_time.' : Kesalahan saat memuat data profil '.$e);
-            Log::error('Modal profil @ Tabel Anggota Pegawai error '.$this->error_time.' : Kesalahan saat memuat data profil '.$e);
+            error_log('Modal kolom profil - Tabel Anggota Pegawai @ Dashboards Progress Apd Pegawai error '.$this->error_time.' : Kesalahan saat memuat data profil '.$e);
+            Log::error('Modal kolom profil - Tabel Anggota Pegawai @ Dashboards Progress Apd Pegawai error '.$this->error_time.' : Kesalahan saat memuat data profil '.$e);
             session()->flash('alert-danger', 'Terjadi kesalahan saat memuat data profil pegawai. ref ('.$this->error_time.')');
         }
         
