@@ -3,10 +3,8 @@
 namespace App\Http\Livewire\Dashboards\Pegawai\Progress\Apd;
 
 use App\Http\Controllers\ApdDataController;
-use App\Http\Controllers\PeriodeInputController;
 use Rappasoft\LaravelLivewireTables\DataTableComponent;
 use Rappasoft\LaravelLivewireTables\Views\Column;
-use App\Models\InputApd;
 use App\Models\Jabatan;
 use App\Models\Pegawai;
 use App\Models\Penempatan;
