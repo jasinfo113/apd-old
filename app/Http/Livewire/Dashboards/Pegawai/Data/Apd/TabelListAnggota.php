@@ -14,42 +14,70 @@ use Illuminate\Support\Facades\Auth;
 class TabelListAnggota extends DataTableComponent
 {
 
+    public string $tableName = "Tabel_List_Anggota";
+    public array $Tabel_List_Anggota = [];
+
+    public
+        $periode_terpilih = "";
+    
+    protected $listeners = [
+        "tabelGantiPeriode" => "gantiPeriode"
+    ];
+
+    #region Rappasoft function
     public function configure(): void
     {
         $this->setPrimaryKey('id_pegawai');
+
+        $this->setRefreshVisible();
+
+        $this->setConfigurableAreas([
+            'before-tools' => 'livewire.komponen.table-loading'
+        ]);
+
     }
 
     public function builder(): Builder
     {
         
-        $pegawai =  Pegawai::query()->where('aktif',true);
+        $pegawai = Pegawai::query()->where('id_pegawai','kosong cuma untuk dummy');
 
-        $user = Auth::user()->data;
+        if($this->periode_terpilih != '')
+        {
+            $pegawai =  Pegawai::query()
+                        ->join('input_apd','input_apd.id_pegawai','=','pegawai.id_pegawai')
+                        // ->join('periode_input_apd','input_apd.id_periode','=','periode_input_apd.id_periode')
+                        ->where('pegawai.aktif',true)
+                        ->where('id_periode',$this->periode_terpilih);
 
-        if($user->isPengendali())
-            {
-                // dirinya dan semua anggota regunya
+            $user = Auth::user()->data;
 
-                $pegawai = $pegawai->where('penanggung_jawab',$user->id_pegawai)->orWhere('id_pegawai', $user->id_pegawai);
-            }
-            else if($user->isKasie())
-            {
-                // dirinya dan semua anggota sektornya, termasuk satgas
-                $sektor = $user->id_penempatan; // ganti jika perlu
+            if($user->isPengendali())
+                {
+                    // dirinya dan semua anggota regunya
 
-                $pegawai = $pegawai->where('id_penempatan','like',$sektor.'%');
-            }
-            else if($user->isKasudin())
-            {
-                // dirinya dan semua anggota sudinnya, termasuk para staff dan bengkel
-                $sudin = $user->id_penempatan; // ganti jika perlu
-                $pegawai = $pegawai->where('id_penempatan','like',$sudin.'%');
-            }
-            else if($user->isKadis())
-            {
-                // dirinya dan semua anggota pemadam di 5 wilayah termasuk staff dsb.
-                $pegawai = $pegawai;
-            }
+                    $pegawai = $pegawai->where('penanggung_jawab',$user->id_pegawai)->orWhere('id_pegawai', $user->id_pegawai);
+                }
+                else if($user->isKasie())
+                {
+                    // dirinya dan semua anggota sektornya, termasuk satgas
+                    $sektor = $user->id_penempatan; // ganti jika perlu
+
+                    $pegawai = $pegawai->where('id_penempatan','like',$sektor.'%');
+                }
+                else if($user->isKasudin())
+                {
+                    // dirinya dan semua anggota sudinnya, termasuk para staff dan bengkel
+                    $sudin = $user->id_penempatan; // ganti jika perlu
+                    $pegawai = $pegawai->where('id_penempatan','like',$sudin.'%');
+                }
+                else if($user->isKadis())
+                {
+                    // dirinya dan semua anggota pemadam di 5 wilayah termasuk staff dsb.
+                    $pegawai = $pegawai;
+                }
+        }
+        
             
             return $pegawai;
     }
@@ -136,4 +164,13 @@ class TabelListAnggota extends DataTableComponent
                 })
         ];
     }
+    #endregion
+
+    public function gantiPeriode($value)
+    {
+        $this->periode_terpilih = $value;
+        error_log("ganti periode ".$value);
+        $this->emitSelf('refreshDatatable');
+    }
+
 }
