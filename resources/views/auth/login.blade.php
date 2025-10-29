@@ -7,7 +7,7 @@
         <img src="{{ asset('damkar/logo_dki.png') }}" height="72" width="72">
         <img src="{{ asset('damkar/logo_damkar_dki.png') }}" height="72" width="72">
         <h1>eAPD</h1>
-        <p class="mb-0">Sistem Informasi APD Petugas</p>
+        <p class="mb-0">Sistem Informasii APD Petugas</p>
         <p class="mb-0" style="color: darkblue">Dinas Penanggulangan Kebakaran dan Penyelamatan</p>
         <p class="mb-0" style="color: darkblue">Provinsi DKI Jakarta</p>
     </div>

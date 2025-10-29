@@ -13,9 +13,14 @@ use App\Models\InputApd;
 use App\Models\InputApdReupload;
 use Exception;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Intervention\Image\ImageManager;
 use Livewire\Component;
 use Livewire\WithFileUploads;
+use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\Encoders\AutoEncoder;
 use Throwable;
 
 class KendaliInputApd extends Component
@@ -29,7 +34,8 @@ class KendaliInputApd extends Component
         $template_nama_apd = "",
         $template_data_apd = [],
         $template_opsi_apd = [],
-        $template_gambar_apd = [];
+        $template_gambar_apd = [],
+        $template_index_duplikat = null;
 
     // untuk dropdown keberadaan apd
     public
@@ -121,6 +127,10 @@ class KendaliInputApd extends Component
         $error_time_inisiasi_modal = '',
         $error_time_simpan_inputan = '';
 
+    // untuk case jika terdapat duplikasi jenis pada template
+    public
+        $keterangan_jenis_apd_template = "";
+
     protected $listeners = [
         'panggilKendaliInput'
     ];
@@ -133,32 +143,32 @@ class KendaliInputApd extends Component
 
     public function updated($property)
     {
-        $this->validateOnly(
-            $property,
-            [
-                'gambar_apd_user.*' => ['image', 'size:256'], //5120 //256
-                'gambar_apd_user' => ['max:3'] //5120 //256
-            ],
-            [
-                'gambar_apd_user.*.image' => 'File harus berupa gambar.',
-                'gambar_apd_user.*.size' => 'Ukuran melebihi batas maksimal (5 Mb).',
-                // 'gambar_apd_user.image' => 'File harus berupa gambar.',
-                'gambar_apd_user.max' => 'Jumlah file terlalu banyak (maks :max).',
-                'gambar_apd_user.required' => 'Gambar belum dimasukan.'
-            ]
+        $this->validateOnly($property,
+        [
+            'gambar_apd_user.*' => ['image', 'size:256'], //5120 //256
+            'gambar_apd_user' => ['max:3'] //5120 //256
+        ],
+        [
+            'gambar_apd_user.*.image' => 'File harus berupa gambar.',
+            'gambar_apd_user.*.size' => 'Ukuran melebihi batas maksimal (5 Mb).',
+            // 'gambar_apd_user.image' => 'File harus berupa gambar.',
+            'gambar_apd_user.max' => 'Jumlah file terlalu banyak (maks :max).',
+            'gambar_apd_user.required' => 'Gambar belum dimasukan.'
+        ]
         );
     }
     #endregion
 
     public function panggilKendaliInput($value)
     {
-        $this->inisiasiKendaliInput($value["id_jenis"]);
+        $this->inisiasiKendaliInput($value);
         $this->dispatchBrowserEvent('butuh-input-ke-kendali-input');
     }
 
-    public function inisiasiKendaliInput($id_jenis_apd)
+    public function inisiasiKendaliInput($value)
     {
         try {
+
 
             $this->error_time_inisiasi_modal = '';
 
@@ -169,8 +179,20 @@ class KendaliInputApd extends Component
             $this->placeholder_path = $fc::$apdPlaceholderBasePath;
             $this->upload_path = 'storage/';
 
-            $this->template_id_jenis_apd = $id_jenis_apd;
+            $this->template_id_jenis_apd = $value['id_jenis'];
             $this->template_nama_jenis_apd = ApdJenis::where('id_jenis', $this->template_id_jenis_apd)->first()->nama_jenis;
+            if(array_key_exists('index_duplikat',$value))
+            {
+                $this->template_index_duplikat = $value['index_duplikat'];
+                $this->keterangan_jenis_apd_template = $value['nama_jenis'];
+            }
+            else
+            {
+                $this->template_index_duplikat = null;
+                $this->keterangan_jenis_apd_template = "";
+            }
+
+            // return dd($value);
 
             // kosongkan data sebelumnya (jika ada)
             $this->template_nama_apd = "";
@@ -232,8 +254,10 @@ class KendaliInputApd extends Component
             $this->error_time_simpan_inputan = '';
             $this->show_data_perubahan_pending = false;
 
+
+
             // bangun data template apd untuk modal
-            $list_apd_terkait = $adc->muatOpsiApd($this->template_id_jenis_apd);
+            $list_apd_terkait = $adc->muatOpsiApd($this->template_id_jenis_apd, $this->template_index_duplikat);
 
             $this->template_opsi_apd = $list_apd_terkait['opsi_apd'];
             $this->template_data_apd = $adc->bangunItemModalInputApd($this->template_opsi_apd);
@@ -242,7 +266,7 @@ class KendaliInputApd extends Component
             $this->refreshDropdownSizeApd();
 
             // sesuaikan data dengan inputan sebelumnya (jika ada)
-            $inputan_sebelumnya = $adc->muatSatuInputanPegawai($this->template_id_jenis_apd);
+            $inputan_sebelumnya = $adc->muatSatuInputanPegawai($this->template_id_jenis_apd,null,"",$this->template_index_duplikat);
 
             // jika terjadi error saat memuat
             if (is_bool($inputan_sebelumnya)) {
@@ -256,13 +280,16 @@ class KendaliInputApd extends Component
             // jika sudah input
             else {
 
+                $this->template_index_duplikat = $inputan_sebelumnya['index_duplikat'];
+
+
                 $this->status_keberadaan_apd_user = $this->status_keberadaan_apd_user_sebelum = $inputan_sebelumnya['status_keberadaan'];
                 $this->terakhir_diisi = $inputan_sebelumnya['data_terakhir_update'];
                 $this->terakhir_diverif = $inputan_sebelumnya['verifikasi_terakhir_update'];
                 $this->id_apd_user = $this->id_apd_user_sebelum = $inputan_sebelumnya['id_apd'];
                 $this->size_apd_user = $this->size_apd_user_sebelum = ($inputan_sebelumnya['size_apd'] == '-') ? "" : $inputan_sebelumnya['size_apd'];
                 $this->no_seri_apd_user = $this->no_seri_apd_user_sebelum = $inputan_sebelumnya['no_seri'];
-                $this->kondisi_apd_user = $this->kondisi_apd_user_sebelum = StatusApd::tryFrom($inputan_sebelumnya['status_kerusakan'])->value;
+                $this->kondisi_apd_user = $this->kondisi_apd_user_sebelum =  StatusApd::tryFrom($inputan_sebelumnya['status_kerusakan'])->value;
                 $this->gambar_apd_user_sebelum = $inputan_sebelumnya['gambar_apd'];
                 $this->komentar_apd_user = $this->komentar_apd_user_sebelum = $inputan_sebelumnya['komentar_pengupload'];
                 $this->komentar_verifikator = $inputan_sebelumnya['komentar_verifikator'];
@@ -297,6 +324,11 @@ class KendaliInputApd extends Component
                     $this->data_diupdate_reupload = $reupload['data_diupdate'];
                 }
 
+                $apd = ApdList::find($this->id_apd_user);
+                if (!is_null($apd)) {
+                    $this->show_input_no_seri = $apd->input_no_seri;
+                    $this->show_input_no_seri_strict = $apd->strict_no_seri;
+                }
 
                 $this->refreshDropdownListApd();
                 $this->refreshGambarTemplate();
@@ -353,7 +385,12 @@ class KendaliInputApd extends Component
         $adc = new ApdDataController;
 
         try {
-            $this->template_gambar_apd = $adc->siapkanGambarTemplateBesertaPathnya($this->template_data_apd[array_search($this->id_apd_user, $this->template_data_apd, true)]['gambar_apd'], $this->template_id_jenis_apd, $this->id_apd_user);
+
+            $string_gambar = $this->template_data_apd[array_search($this->id_apd_user, $this->template_data_apd, true)];
+            // return dd($this->template_data_apd);
+            // error_log(implode("|",$string_gambar));
+
+            $this->template_gambar_apd = $adc->siapkanGambarTemplateBesertaPathnya($string_gambar['gambar_apd'], $this->template_id_jenis_apd, $this->id_apd_user);
         } catch (Throwable $e) {
             $this->error_time_gambar_template = now();
             $this->template_gambar_apd = false;
@@ -415,12 +452,14 @@ class KendaliInputApd extends Component
                 $kondisi = StatusApd::tryFrom($this->kondisi_apd_user)->value;
                 $gambar = $this->prosesGambar();
             } else if ($this->status_keberadaan_apd_user == 'Hilang') {
+                $gambar = null;
                 $kondisi = StatusApd::hilang()->value;
             } else if ($this->status_keberadaan_apd_user == 'Belum Terima') {
+                $gambar = null;
                 $kondisi = StatusApd::belumTerima()->value;
             }
 
-            InputApd::create([
+            $input = InputApd::create([
                 'id_pegawai' => $id_pegawai,
                 'id_periode' => $periode,
                 'id_jenis' => $this->template_id_jenis_apd,
@@ -431,10 +470,12 @@ class KendaliInputApd extends Component
                 'no_seri' => $this->no_seri_apd_user,
                 'komentar_pengupload' => $this->komentar_apd_user,
                 'data_diupdate' => now(),
-                'verifikasi_status' => VerifikasiApd::verifikasi()->value
+                'verifikasi_status' => VerifikasiApd::verifikasi()->value,
+                'index_duplikat' => $this->template_index_duplikat,
+                'keterangan_jenis_apd_template' => $this->keterangan_jenis_apd_template
             ]);
 
-            $this->inisiasiKendaliInput($this->template_id_jenis_apd);
+            $this->inisiasiKendaliInput(["id_jenis"=>$this->template_id_jenis_apd,"index_duplikat"=>$this->template_index_duplikat,'nama_jenis'=>$this->keterangan_jenis_apd_template]);
             $this->emit('refreshComponent');
             session()->flash('alert-success', 'Inputan berhasil disimpan!');
             $this->dispatchBrowserEvent('jsToast', [
@@ -443,6 +484,15 @@ class KendaliInputApd extends Component
                 "subtitle" => "",
                 "body" => "Data inputan APD anda berhasil disimpan."
             ]);
+
+            $terinput = InputApd::where('id_pegawai',$id_pegawai)->where('id_periode',$periode)->where('keterangan_jenis_apd_template',$this->keterangan_jenis_apd_template)->get();
+
+            foreach($terinput as $t)
+            {
+                if($t->id_inputan != $input->id_inputan)
+                    InputApd::find($t->id_inputan)->delete();
+            }   
+
         } catch (Throwable $e) {
             $this->error_time_simpan_inputan = now();
             error_log("Kendali Input Apd @ Dashboard Apdku Pegawai Error (" . $this->error_time_simpan_inputan . "): Kesalahan saat menyimpan inputan " . $e);
@@ -468,10 +518,14 @@ class KendaliInputApd extends Component
             $id_pegawai = Auth::user()->data->id_pegawai;
             $periode = $pic->ambilIdPeriodeInput();
 
-            $inputan = InputApd::where('id_pegawai', $id_pegawai)
+            $inputan = InputApd::query()->where('id_pegawai', $id_pegawai)
                 ->where('id_periode', $periode)
-                ->where('id_jenis', $this->template_id_jenis_apd)
-                ->first();
+                ->where('id_jenis', $this->template_id_jenis_apd);
+
+            if(!is_null($this->template_index_duplikat))
+                $inputan = $inputan->where('index_duplikat',$this->template_index_duplikat);
+
+            $inputan = $inputan->first();
 
             if (is_null($inputan))
                 throw new Exception('Tidak ditemukan inputan dengan parameter id_pegawai : ' . $id_pegawai . ", id_periode : " . $periode . ", id_jenis : " . $this->template_id_jenis_apd . " pada tabel input_apd.");
@@ -483,26 +537,33 @@ class KendaliInputApd extends Component
 
                 $kondisi = StatusApd::tryFrom($this->kondisi_apd_user)->value;
                 $gambar = $this->prosesGambar();
-                error_log('hit ada');
             } else if ($this->status_keberadaan_apd_user == 'Hilang') {
                 $kondisi = StatusApd::hilang()->value;
+                $gambar = null;
+                $this->id_apd_user = null;
             } else if ($this->status_keberadaan_apd_user == 'Belum Terima') {
                 $kondisi = StatusApd::belumTerima()->value;
+                $gambar = null;
+                $this->id_apd_user = null;
             }
 
-            error_log("status keberadaan apd user saat diupdate : ".$this->status_keberadaan_apd_user);
 
             $inputan->id_apd = $this->id_apd_user;
             $inputan->size = $this->size_apd_user;
             $inputan->no_seri = $this->no_seri_apd_user;
             $inputan->kondisi = $kondisi;
-            $inputan->image = $gambar;
+            if(!is_null($gambar))
+            {
+                $inputan->image = $gambar;
+            }
+                
             $inputan->komentar_pengupload = $this->komentar_apd_user;
             $inputan->data_diupdate = now();
             $inputan->verifikasi_status = $this->enum_verifikasi_apd_verifikasi;
+            $inputan->keterangan_jenis_apd_template = $this->keterangan_jenis_apd_template;
 
             $inputan->save();
-            $this->inisiasiKendaliInput($this->template_id_jenis_apd);
+            $this->inisiasiKendaliInput(["id_jenis"=>$this->template_id_jenis_apd,"index_duplikat"=>$this->template_index_duplikat,'nama_jenis'=>$this->keterangan_jenis_apd_template]);
 
             $this->emit('refreshComponent');
             session()->flash('alert-success', 'Inputan berhasil diupdate!');
@@ -538,10 +599,14 @@ class KendaliInputApd extends Component
             $id_pegawai = Auth::user()->data->id_pegawai;
             $periode = $pic->ambilIdPeriodeInput();
 
-            $inputan = InputApd::where('id_pegawai', $id_pegawai)
+            $inputan = InputApd::query()->where('id_pegawai', $id_pegawai)
                 ->where('id_periode', $periode)
-                ->where('id_jenis', $this->template_id_jenis_apd)
-                ->first();
+                ->where('id_jenis', $this->template_id_jenis_apd);
+
+            if(!is_null($this->template_index_duplikat))
+                $inputan = $inputan->where('index_duplikat',$this->template_index_duplikat);
+
+            $inputan = $inputan->first();
 
             if (is_null($inputan))
                 throw new Exception('Tidak ditemukan inputan dengan parameter id_pegawai : ' . $id_pegawai . ", id_periode : " . $periode . ", id_jenis : " . $this->template_id_jenis_apd . " pada tabel input_apd.");
@@ -563,8 +628,12 @@ class KendaliInputApd extends Component
                 $kondisi = StatusApd::tryFrom($this->kondisi_apd_user)->value;
                 $gambar = $this->prosesGambar(true);
             } else if ($this->status_keberadaan_apd_user == 'Hilang') {
+                $this->id_apd_user = null;
+                $gambar = null;
                 $kondisi = StatusApd::hilang()->value;
             } else if ($this->status_keberadaan_apd_user == 'Belum Terima') {
+                $this->id_apd_user = null;
+                $gambar = null;
                 $kondisi = StatusApd::belumTerima()->value;
             }
 
@@ -572,13 +641,18 @@ class KendaliInputApd extends Component
             $inputan->id_apd = $this->id_apd_user;
             $inputan->size = $this->size_apd_user;
             $inputan->kondisi = $kondisi;
-            $inputan->image = $gambar;
+            if(!is_null($gambar))
+            {
+                $inputan->image = $gambar;
+            }
             $inputan->no_seri = $this->no_seri_apd_user;
             $inputan->komentar_pengupload = $this->komentar_apd_user;
             $inputan->data_diupdate = now();
+            $inputan->keterangan_jenis_apd_template = $this->keterangan_jenis_apd_template;
+
 
             $inputan->save();
-            $this->inisiasiKendaliInput($this->template_id_jenis_apd);
+            $this->inisiasiKendaliInput(["id_jenis"=>$this->template_id_jenis_apd,"index_duplikat"=>$this->template_index_duplikat,'nama_jenis'=>$this->keterangan_jenis_apd_template]);
             $this->emit('refreshComponent');
             session()->flash('alert-success', 'Inputan berhasil diupdate! Tunggu verifikasi Admin untuk perubahan yang dilakukan.');
             $this->dispatchBrowserEvent('jsToast', [
@@ -605,6 +679,8 @@ class KendaliInputApd extends Component
     #region Proses Inputan
     public function validasiInputan()
     {
+
+        error_log('validasi trigger');
 
         $this->validate(
             [
@@ -657,16 +733,6 @@ class KendaliInputApd extends Component
                     ]
                 );
             }
-
-
-            $this->validate(
-                [
-                    'gambar_apd_user' => 'required'
-                ],
-                [
-                    'gambar_apd_user.required' => 'Harap upload gambar APD'
-                ]
-            );
         }
     }
 
@@ -675,6 +741,8 @@ class KendaliInputApd extends Component
         $fc = new FileController;
         $pic = new PeriodeInputController;
         $adc = new ApdDataController;
+
+        $manager = ImageManager::gd();
 
         $id_pegawai = Auth::user()->data->id_pegawai;
         $periode = $pic->ambilIdPeriodeInput();
@@ -701,10 +769,14 @@ class KendaliInputApd extends Component
 
                         $gbr_temp = $fc->prosesNamaFileApdUpload($id_pegawai, $this->id_apd_user, null, $i);
 
-                        $this->gambar_apd_user[$i]->storeAs(
-                            $fc->buatPathFileApdUpload($id_pegawai, $this->template_id_jenis_apd, $periode, $reupload),
-                            $gbr_temp
-                        );
+                        $path = $fc->buatPathFileApdUpload($id_pegawai, $this->template_id_jenis_apd, $periode, $reupload);
+                        $uploaded = $this->gambar_apd_user[$i];
+                        
+                        $image = $manager->read($uploaded->getRealPath());
+                        $image->save(public_path('storage/'.$path.'/'.$gbr_temp),2);
+
+                        if(File::exists($uploaded->getRealPath()))
+                        File::delete($uploaded->getRealPath());
 
                         array_push($list_gbr, $gbr_temp);
                     }
@@ -713,11 +785,16 @@ class KendaliInputApd extends Component
                 else {
 
                     $gbr_temp = $fc->prosesNamaFileApdUpload($id_pegawai, $this->id_apd_user, null, 0);
+                    $path = $fc->buatPathFileApdUpload($id_pegawai, $this->template_id_jenis_apd, $periode, $reupload);
 
-                    $this->gambar_apd_user[0]->storeAs(
-                        $fc->buatPathFileApdUpload($id_pegawai, $this->template_id_jenis_apd, $periode, $reupload),
-                        $gbr_temp
-                    );
+                    $path = $fc->buatPathFileApdUpload($id_pegawai, $this->template_id_jenis_apd, $periode, $reupload);
+                    $uploaded = $this->gambar_apd_user[0];
+
+                    $image = $manager->read($uploaded->getRealPath());
+                    $image->save(public_path('storage/'.$path.'/'.$gbr_temp),2);
+                    
+                    if(File::exists($uploaded->getRealPath()))
+                        File::delete($uploaded->getRealPath());
 
                     array_push($list_gbr, $gbr_temp);
                 }

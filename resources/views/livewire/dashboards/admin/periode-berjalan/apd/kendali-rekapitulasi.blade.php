@@ -44,13 +44,17 @@
             </div><span class="mx-2 text-info">Memuat data......</span>
         </div>
         {{-- loading dropdown end --}}
-        @if ($model_dropdown_penempatan != '')
+        @if (($tampil_dropdown_penempatan && $model_dropdown_penempatan != '') || $model_dropdown_wilayah == "semua")
             @if (!is_null($data_rekap) && is_array($data_rekap))
                 {{-- tombol export --}}
                 <div class="row my-2">
-                    <button class="btn btn-sm btn-default mx-1" wire:click="printPdf">Export ke PDF</button>
+                    <button class="btn btn-sm btn-default mx-1" wire:click="printPdf">Export KIB</button>
                     {{-- <button class="btn btn-sm btn-default mx-1">Export ke XLS</button> --}}
                 </div>
+                <!--<div class="row my-2">-->
+                <!--    <button class="btn btn-sm btn-default mx-1" wire:click="">Export Data Lengkap</button>-->
+                <!--    {{-- <button class="btn btn-sm btn-default mx-1">Export ke XLS</button> --}}-->
+                <!--</div>-->
                 {{-- tabel rekap --}}
                 <div class="row">
                     <div class="table-responsive p-0" style="height: 1000px;">
@@ -61,6 +65,7 @@
                                     <th style="width:20%; vertical-align:middle; background-color: gray ;" rowspan="2" >Jenis APD</th>
                                     <th style="width:50%; background-color: gray ;" class="text-center" colspan="4">Kondisi</th>
                                     <th style="width:20%; background-color: gray ;" colspan="3">Keberadaan</th>
+                                    <th style="width:10%; vertical-align:middle; background-color: gray ;" rowspan="2">Total Kebutuhan</th>
                                     <th style="width:10%; vertical-align:middle; background-color: gray ;" rowspan="2">SubTotal</th>
                                 </tr>
                                 <tr class="table-head-fixed">
@@ -91,13 +96,16 @@
                                                 <a onclick="#" href="javascript:" wire:click="detailJumlah(['{{$item['id_jenis']}}','rusak berat'])">{{$item['rusak_berat']}}</a>
                                             </td>
                                             <td class="text-center align-middle">
-                                                <a onclick="#" href="javascript:" wire:click="detailJumlah(['{{$item['id_jenis']}}','belum terima'])">{{$item['belum_terima']}}</a>
+                                                <a onclick="#" href="javascript:" wire:click="detailJumlah(['{{$item['id_jenis']}}','Belum Terima'])">{{$item['belum_terima']}}</a>
                                             </td>
                                             <td class="text-center align-middle">
-                                                <a onclick="#" href="javascript:" wire:click="detailJumlah(['{{$item['id_jenis']}}','hilang'])">{{$item['hilang']}}</a>
+                                                <a onclick="#" href="javascript:" wire:click="detailJumlah(['{{$item['id_jenis']}}','Hilang'])">{{$item['hilang']}}</a>
                                             </td>
                                             <td class="text-center align-middle">
                                                 <a onclick="#" href="javascript:" wire:click="detailJumlah(['{{$item['id_jenis']}}','ada'])">{{$item['ada']}}</a>
+                                            </td>
+                                            <td class="text-center align-middle">
+                                                <a onclick="#" href="javascript:" wire:click="detailJumlah(['{{$item['id_jenis']}}','kebutuhan'])">{{($item['rusak_sedang'] + $item['rusak_berat'] + $item['belum_terima'] + $item['hilang'])}}</a>
                                             </td>
                                             <td class="text-center align-middle">
                                                 <a onclick="#" href="javascript:" wire:click="detailJumlah(['{{$item['id_jenis']}}','total'])">{{$item['total']}}</a>
@@ -111,6 +119,8 @@
                         </table>
                     </div>
                 </div>
+                <i>** Total Kebutuhan = (Rusak Sedang + Rusak Berat + Belum Terima + Hilang)</i><br/>
+                <i>** Sub Total = (Belum Terima + Hilang + Diterima)</i>
             @else
                 <div class="jumbotron text-center">
                     Belum ada data masuk

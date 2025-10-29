@@ -152,20 +152,30 @@ class KendaliRekapitulasi extends Component
         if ($tipe_admin == "Admin Dinas" || $tipe_admin == "Admin Bidops" || $tipe_admin == "Admin Lab" || $tipe_admin == "Admin Pusdik") {
             $tipe_penempatan = 'Dinas ';
             $mengetahui = Pegawai::where('id_jabatan', 'KD01')->first();
-            $penandatangan = Auth::user()->data;
         } elseif ($tipe_admin == "Admin Sudin" || $tipe_admin == "Admin Sektor" || $tipe_admin == "Admin Subcc") {
-            $tipe_penempatan = 'Suku Dinas ';
-            $mengetahui = Pegawai::join('penempatan', 'pegawai.id_penempatan', '=', 'penempatan.id_penempatan')->where('id_jabatan', 'KSUD001')->where('penempatan.id_wilayah', Auth::user()->data->penempatan->id_wilayah)->first();
-            $penandatangan = Auth::user()->data;
+            $tipe_penempatan = 'Suku Dinas';
+            $id_kasudin='KSUD00'.Auth::user()->data->penempatan->id_wilayah;
+            $mengetahui = Pegawai::join('penempatan', 'pegawai.id_penempatan', '=', 'penempatan.id_penempatan')->where('id_jabatan', $id_kasudin)->where('penempatan.id_wilayah', Auth::user()->data->penempatan->id_wilayah)->first();
+            
         }
+        $penandatangan = Auth::user()->data;
+        If($this->model_dropdown_wilayah == "semua")
+            $wilayah = "DKI Jakarta";
+        else
+            $wilayah = Wilayah::find($this->model_dropdown_wilayah)->nama_wilayah;
+        If($this->model_dropdown_penempatan == null)
+            $penempatan = "";
+        else
+            
+        $penempatan = Penempatan::find($this->model_dropdown_penempatan)->nama_penempatan;
         // error_log('test');
         $arc = new ApdRekapController;
-        $rekap = $arc->bangunDataTabelRekapPenempatan($this->model_dropdown_wilayah,$this->model_dropdown_penempatan,);
+        $rekap = $arc->bangunDataTabelRekapPenempatan($this->model_dropdown_wilayah,$this->model_dropdown_penempatan,null);
 
 
         // return dd($tableyo);
         try {
-            $pdf = Pdf::loadView('livewire.dokumen.rekap', ['rekap' => $rekap, 'tahun_pengadaan' => "test", 'mengetahui' => $mengetahui, 'penandatangan' => $penandatangan])->setPaper('A4', 'landscape')->output();
+            $pdf = Pdf::loadView('livewire.dokumen.rekap', ['rekap' => $rekap, 'tahun_pengadaan' => "test", 'mengetahui' => $mengetahui, 'penandatangan' => $penandatangan, 'wilayah' => $wilayah, 'penempatan' => $penempatan ])->setPaper('A4', 'landscape')->output();
             // return dd($pdf);
             return response()->streamDownload(
                 fn () => print($pdf),
@@ -225,11 +235,26 @@ class KendaliRekapitulasi extends Component
         try {
 
             $jenis = $param[0];
-            $kondisi = StatusApd::tryFrom($param[1]);
+
+            $status = $param[1];
+
+            if($status == 'ada' || $status == 'total')
+                $kondisi = $status;
+            else if($status == 'kebutuhan')
+                $kondisi = $status;
+            else
+                $kondisi = StatusApd::tryFrom($status);
 
             if (is_null($kondisi))
-                throw new Exception('kondisi ' . $param[1] . ' tidak dapat ditemukan.');
+                throw new Exception('kondisi ' . $status . ' tidak dapat ditemukan.');
 
+            if(!$this->tampil_dropdown_penempatan && $this->model_dropdown_wilayah == "semua")
+                $paket = [
+                    'id_jenis' => $jenis,
+                    'enum_kondisi' => $kondisi,
+                    'penempatan' => "semua"
+                ];
+            else
             $paket = [
                 'id_jenis' => $jenis,
                 'enum_kondisi' => $kondisi,

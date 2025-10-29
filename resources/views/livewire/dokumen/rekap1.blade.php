@@ -13,7 +13,7 @@
     .shape {behavior:url(#default#VML);}
     </style>
     <![endif]-->
-    <title>KIB APD Petugas</title>
+    <title>Data Hasil Rekapitulasi E-APD</title>
     <!--[if gte mso 9]><xml>
      <o:DocumentProperties>
       <o:Author>kuz1toro@gmail.com</o:Author>

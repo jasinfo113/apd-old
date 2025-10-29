@@ -15,6 +15,7 @@ use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Rappasoft\LaravelLivewireTables\Views\Filters\SelectFilter;
 use Throwable;
+use Illuminate\Support\Facades\Auth;
 
 class TabelTerinputByInputan extends DataTableComponent
 {
@@ -105,6 +106,11 @@ class TabelTerinputByInputan extends DataTableComponent
                 $query = $query->where('pegawai.id_penempatan','like',$this->penempatan_terpilih.'%')
                             ->where('penempatan.id_wilayah',$this->wilayah_terpilih);
             }
+            else
+            {
+                if(Auth::user()->tipe != "Admin Dinas")
+                $pegawai = $pegawai->where('penempatan.id_wilayah',$this->wilayah_terpilih);
+            }
                 
                 
                 $query = $query
@@ -141,6 +147,9 @@ class TabelTerinputByInputan extends DataTableComponent
                 ->sortable()
                 ->hideIf(true),
             Column::make("Id jenis", "id_jenis")
+                ->sortable()
+                ->hideIf(true),
+            Column::make("duplikat", "index_duplikat")
                 ->sortable()
                 ->hideIf(true),
             Column::make("Id apd", "id_apd")

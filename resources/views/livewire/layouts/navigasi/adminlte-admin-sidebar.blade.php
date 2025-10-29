@@ -17,7 +17,7 @@
                 <img src="{{ (auth()->user()->data->profile_img ?? null )? asset('storage/img/avatar/user/'. auth()->user()->data->profile_img) : asset('storage/img/avatar/placeholder/avatar.jpg')}}"
                     class="img-circle elevation-2" alt="User Image">
             </div>
-            <div class="info">
+            <div class="info text-wrap">
                 <a class="d-block">{{ (auth()->user()->nama_akun ?? null ) ? : 'ADMIN' }}</a>
             </div>
         </div>
@@ -81,6 +81,7 @@
                         </li>
                     </ul>
                 </li>
+                @if (auth()->user()->tipe == 'Admin Dinas')
                 <li class="nav-item {{ (Route::currentRouteName() == 'admin-ubah-data-terverifikasi')? 'menu-open' :''}}">
                     <a href="{{route('admin-ubah-data-terverifikasi')}}"
                         class="nav-link {{ (Route::currentRouteName() == 'admin-ubah-data-terverifikasi')? 'active' :''}}">
@@ -93,6 +94,7 @@
                         </p>
                     </a>
                 </li>
+                @endif
                 {{-- <li class="nav-item {{ (Route::currentRouteName() == 'admin-aduan-barang')? 'menu-open' :''}}">
                     <a href="{{route('admin-aduan-barang')}}"
                         class="nav-link {{ (Route::currentRouteName() == 'admin-aduan-barang')? 'active' :''}}">
@@ -199,7 +201,7 @@
                         </p>
                     </a>
                 </li>
-                @endif
+                
                 {{-- <li class="nav-item  {{ (Route::currentRouteName() =='admin-pengaturan-kepegawaian')? 'menu-open' :''}}">
                     <a href="{{route('admin-pengaturan-kepegawaian')}}"
                         class="nav-link {{ (Route::currentRouteName() =='admin-pengaturan-kepegawaian')? 'active' :''}}">
@@ -218,6 +220,7 @@
                         </p>
                     </a>
                 </li>
+                @endif
                 <li class="nav-header border-bottom"></li>
                 
                 <li class="nav-item">

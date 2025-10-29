@@ -44,7 +44,7 @@ class LoginController extends Controller
 
     public function showLoginForm()
     {
-        return view('eapd.auth.login');
+        return view('eapd.auth.login1');
     }
 
     public function username()

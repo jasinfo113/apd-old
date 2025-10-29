@@ -158,7 +158,7 @@ class FileController extends Controller
         // if($id_periode === 1 || $id_periode == null)
         // $id_periode = PeriodeInputApd::get()->first()->id_periode;
 
-        // $periode = Str::slug($id_periode);
+        $periode = Str::slug($id_periode);
         // $periode = Str::slug(PeriodeInputApd::where('id_periode', '=', $id_periode)->first()->nama_periode);
 
         if($reupload)

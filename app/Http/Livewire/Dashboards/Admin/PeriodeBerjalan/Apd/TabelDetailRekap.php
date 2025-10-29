@@ -5,7 +5,7 @@ namespace App\Http\Livewire\Dashboards\Admin\PeriodeBerjalan\Apd;
 use App\Enum\StatusApd;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Enum\VerifikasiApd;
-use App\Http\Controllers\Export\DataRekap;
+use App\Http\Controllers\Export\XlsxTabelDetailRekap;
 use App\Http\Controllers\ApdDataController;
 use App\Http\Controllers\PeriodeInputController;
 use App\Http\Controllers\StatusDisplayController;
@@ -80,6 +80,8 @@ class TabelDetailRekap extends DataTableComponent
         $query = InputApd::where('id_inputan', 'saya lapar');
 
         if (!is_null($this->jenis_detail)) {
+
+            // query dasar
             $query = InputApd::query()
                 ->join('pegawai', 'input_apd.id_pegawai', '=', 'pegawai.id_pegawai')
                 ->join('jabatan', 'pegawai.id_jabatan', '=', 'jabatan.id_jabatan')
@@ -87,10 +89,31 @@ class TabelDetailRekap extends DataTableComponent
                 ->join('periode_input_apd', 'input_apd.id_periode', '=', 'periode_input_apd.id_periode')
                 ->where('pegawai.aktif', true)
                 ->where('pegawai.kalkulasi', true)
-                ->where('pegawai.id_penempatan', 'like', $this->penempatan_detail . '%')
-                ->where('input_apd.id_jenis', $this->jenis_detail)
-                ->where('input_apd.kondisi', $this->kondisi_detail)
-                ->where('input_apd.verifikasi_status', '3')
+                ->where('input_apd.keterangan_jenis_apd_template', $this->jenis_detail);
+
+                if($this->penempatan_detail != "semua")
+                    $query = $query->where('pegawai.id_penempatan','like', $this->penempatan_detail.'%');
+            
+            // ubah kondisi yang dicari
+            if($this->kondisi_detail == 'ada')
+                $query = $query->where(function($query){
+
+                        return $query->where('input_apd.kondisi', '!=', 'Belum Terima')
+                        ->where('input_apd.kondisi', '!=', 'Hilang');
+
+                    });
+            elseif($this->kondisi_detail == 'kebutuhan')
+                $query = $query->where(function($query){
+                        return $query->whereIn('input_apd.kondisi', ['Rusak Sedang', 'Rusak Berat', 'Belum Terima', 'Hilang']);
+                    });
+
+            elseif($this->kondisi_detail == 'total')
+                $query = $query;
+            else
+                $query = $query->where('input_apd.kondisi', $this->kondisi_detail);
+                
+            $query = $query
+                ->where('input_apd.verifikasi_status', '3') // telah di verif
                 ->where('input_apd.id_periode', $this->id_periode_berjalan)
                 ->when($this->columnSearch['size'] ?? null, function ($query, $size) {
                     return $query->where('size', 'like', '%' . $size . '%');
@@ -125,6 +148,9 @@ class TabelDetailRekap extends DataTableComponent
                 ->sortable()
                 ->hideIf(true),
             Column::make("Id apd", "id_apd")
+                ->sortable()
+                ->hideIf(true),
+            Column::make("duplikat", "index_duplikat")
                 ->sortable()
                 ->hideIf(true),
             Column::make('Nama Pegawai', 'pegawai.nama')
@@ -267,16 +293,23 @@ class TabelDetailRekap extends DataTableComponent
     public function bulkActions(): array
     {
         return [
-            'export' => 'Export',
+            'export' => 'Export ke .xlsx',
         ];
     }
 
     public function export()
     {
         $users = $this->getBuilder();
-        $print = $users->select(['pegawai.id_pegawai', 'pegawai.nrk', 'pegawai.nip', 'pegawai.nama', 'input_apd.kondisi', 'penempatan.nama_penempatan', 'jabatan.nama_jabatan', 'pegawai.id_jabatan']);
-        // return dd($print);
-        return Excel::download(new DataRekap($print), 'users.xlsx');
+
+
+        if($this->kondisi_detail == 'ada')
+            $c = " Dengan Status Keberadaan ADA";
+        elseif($this->kondisi_detail == 'total')
+            $c = " Keseluruhan";
+        else
+            $c = " Dengan Status ".StatusApd::tryFrom($this->kondisi_detail)->label;
+
+        return Excel::download(new XlsxTabelDetailRekap($users,"Laporan Data APD ".$this->jenis_detail.$c), 'Exported Data APD.xlsx');
     }
 
     #region bulk actions

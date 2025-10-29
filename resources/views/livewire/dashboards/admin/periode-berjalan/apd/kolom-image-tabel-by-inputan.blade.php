@@ -10,7 +10,7 @@
     @endforeach
     </ul>
 </div>
-<a class="btn btn-primary d-block d-sm-none" href="{{asset($path_gambar . $gbr)}}" data-toggle="lightbox" data-title="Gambar APD" data-gallery="apd-{{$index}}"><i class="fas fa-image"></i></a>
+<a class="btn btn-primary d-block d-sm-none" href="{{asset($path_gambar . $gbr)}}" target="_blank" data-toggle="lightbox" data-title="Gambar APD" data-gallery="apd-{{$index}}"><i class="fas fa-image"></i></a>
 @elseif(is_string($image) && $image != "")
 {{-- Saat ada gambar dan berisi hanya satu --}}
 <a class="apd-foto d-none d-sm-block" href="{{asset($path_gambar . $image)}}" data-toggle="lightbox" data-title="Gambar APD" data-gallery="apd-{{$index}}" style="cursor: pointer;">

@@ -3,9 +3,7 @@ import laravel from 'laravel-vite-plugin';
 import inject from '@rollup/plugin-inject';
 
 export default defineConfig({
-    // server: {
-    //     host: '103.157.146.122',
-    // },
+    base: '/eapd/',
     plugins: [
         inject({
             jQuery : 'jquery', 

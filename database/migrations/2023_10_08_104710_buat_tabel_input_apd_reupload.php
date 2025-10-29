@@ -22,6 +22,7 @@ return new class extends Migration
                 $t->string('no_seri')->nullable();
                 $t->string('kondisi')->nullable();
                 $t->longText('image')->nullable();
+                $t->string('verifikasi_status')->nullable();
                 $t->text('komentar_pengupload')->nullable();
                 $t->string('data_diupdate')->nullable();
                 $t->boolean('terima')->default(false);

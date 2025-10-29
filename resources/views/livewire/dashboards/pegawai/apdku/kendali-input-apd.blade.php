@@ -504,6 +504,12 @@
                                         <div class="text-danger">
                                             <h4>Status APD anda <strong><u>Hilang</u></strong>, pastikan anda menghubungi admin yang bertanggung jawab di tempat anda dan ikuti instruksi selanjutnya.</h4>
                                         </div>
+                                        <div>
+                                            Silahkan Download File Dibawah Ini Lalu isi kronologis kehilangan di Keterangan dan Simpan Data APD.
+                                        </div>
+                                        <div>
+                                            <a class="btn-primary btn-sm" href="{{ asset('surat_pernyataan.docx')}}" download>Download</a>
+                                        </div>
         
                                 @elseif($status_keberadaan_apd_user == "Belum Terima")
                                     <div>
@@ -519,10 +525,7 @@
                                             wire:model='komentar_apd_user'></textarea>
                                     </div>
                                 @endif
-                                <div wire:loading wire:target='gambar_apd_user'>
-                                    <div class="spinner-border spinner-border-sm text-info" role="status"></div>
-                                    <small class="text-info"> apd sedang di unggah...</small>
-                                </div>
+                                
                                 
                                 {{-- bagian input Form Input end --}}
                         @if ($status_verifikasi == $enum_verifikasi_apd_terverifikasi)
@@ -593,24 +596,35 @@
             </div>
 
             <div class="card-footer">
-                @if($status_verifikasi == $enum_verifikasi_apd_terverifikasi)
-                    @if ($show_ajukan_perubahan)
-                        <a class="btn btn-primary btn-m btn-flat rounded-pill" wire:click='updateTerverifikasi' style="cursor: pointer;">
+
+                <div wire:loading wire:target='gambar_apd_user,updateTerverifikasi,update,simpan'>
+                    <div class="spinner-border spinner-border-sm text-info" role="status"></div>
+                    <small class="text-info">Mohon tunggu gambar apd anda sedang di unggah...</small>
+                </div>
+                    @if($status_verifikasi == $enum_verifikasi_apd_terverifikasi)
+                        @if ($show_ajukan_perubahan)
+                        <div wire:loading.remove wire:target='gambar_apd_user,updateTerverifikasi,update,simpan'>
+                            <a class="btn btn-primary btn-m btn-flat rounded-pill" wire:click='updateTerverifikasi' style="cursor: pointer;">
+                                <i class="fas fa-save fa-lg mr-2"></i>
+                                Ajukan Perubahan
+                            </a>
+                        </div>
+                        @endif
+                    @elseif($status_verifikasi == $enum_verifikasi_apd_verifikasi)
+                    <div wire:loading.remove wire:target='gambar_apd_user,updateTerverifikasi,update,simpan'>
+                        <a class="btn btn-primary btn-m btn-flat rounded-pill" wire:click='update' style="cursor: pointer;">
                             <i class="fas fa-save fa-lg mr-2"></i>
-                            Ajukan Perubahan
-                        </a> 
+                            Update Data APD
+                        </a>
+                    </div>
+                    @else
+                    <div wire:loading.remove wire:target='gambar_apd_user,updateTerverifikasi,update,simpan'>
+                        <a class="btn btn-primary btn-m btn-flat rounded-pill" wire:click='simpan' style="cursor: pointer;">
+                            <i class="fas fa-save fa-lg mr-2"></i>
+                            Simpan Data APD
+                        </a>
+                    </div>
                     @endif
-                @elseif($status_verifikasi == $enum_verifikasi_apd_verifikasi)
-                    <a class="btn btn-primary btn-m btn-flat rounded-pill" wire:click='update' style="cursor: pointer;">
-                        <i class="fas fa-save fa-lg mr-2"></i>
-                        Update Data APD
-                    </a>
-                @else
-                    <a class="btn btn-primary btn-m btn-flat rounded-pill" wire:click='simpan' style="cursor: pointer;">
-                        <i class="fas fa-save fa-lg mr-2"></i>
-                        Simpan Data APD
-                    </a>
-                @endif
             </div>
 
 

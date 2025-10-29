@@ -16,6 +16,10 @@ use Illuminate\Support\Facades\Auth;
 
 // require __DIR__ . '/auth.php';
 
+Route::get('/privacy', function () {
+    return view('privacy');
+});
+
 Route::get('/', function () {
 
     if (Auth::guard('web')->check())
@@ -24,7 +28,7 @@ Route::get('/', function () {
     if (Auth::guard('admin')->check())
         return redirect()->to('/superuser/home');
 
-    return view('halaman-depan');
+    return view('halaman_depan');
     // return view('eapd/halaman-depan');
     // return view('tes/welcome');
 });

@@ -28,7 +28,7 @@ class Page extends Component
         try {
             $adc = new ApdDataController;
 
-            $periode = $adc->ambilIdPeriodeInput(null, true);
+            $periode = $adc->ambilIdPeriodeInput(null, false);
 
             // jika pegawai masih aktif dan masuk dalam kalkulasi, maka buat daftar apd yang perlu diinput
             if(Auth::user()->data->aktif && Auth::user()->data->kalkulasi)
@@ -40,8 +40,9 @@ class Page extends Component
         }
     }
 
-    public function panggilModal($id_jenis)
+    public function panggilModal($index)
     {
-        $this->emit('panggilKendaliInput', ['id_jenis' => $id_jenis]);
+        // return dd($this->daftarApd);
+        $this->emit('panggilKendaliInput', $this->daftarApd[$index]);
     }
 }

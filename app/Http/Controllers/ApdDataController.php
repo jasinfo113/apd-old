@@ -6,6 +6,7 @@ use App\Enum\KeberadaanApd;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use App\Models\ApdList;
 use App\Models\InputApdTemplate;
 use App\Models\Jabatan;
@@ -25,6 +26,7 @@ use Carbon\Carbon;
 use Error;
 use Exception;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
@@ -80,15 +82,35 @@ class ApdDataController extends Controller
     #endregion
 
 
-    public function muatOpsiApd(string $id_jenis, $id_periode = null, $id_jabatan = "")
+    public function muatOpsiApd(string $id_jenis, $index_duplikat = null, $id_periode = null, $id_jabatan = "")
     {
         try {
 
             $list = $this->muatListInputApdDariTemplate($id_periode, $id_jabatan);
-            $index = array_search($id_jenis, array_column($list, 'id_jenis'));
+            if(!is_null($index_duplikat))
+            {
+                $index = null;
+                foreach($list as $i => $v)
+                {
+                    if($v['id_jenis'] == $id_jenis && $v['index_duplikat'] == $index_duplikat)
+                    {
+                        $index = $i;
+                    }
+                }
+                    
+
+                if(is_null($index))
+                    throw new Exception('Terjadi kesalahan saat mencari opsi apd untuk jenis apd dengan index duplikat yang dimaksud ('.$index_duplikat.')');
+
+            }
+            else
+                $index = array_search($id_jenis, array_column($list, 'id_jenis'));
+
             return $list[$index];
+
         } catch (Throwable $e) {
             error_log('Gagal memuat daftar input apd ' . $e);
+
         }
     }
 
@@ -164,8 +186,9 @@ class ApdDataController extends Controller
 
             foreach ($template as $item) {
                 $id_jenis = $item['id_jenis'];
+                $index_duplikat = (array_key_exists('index_duplikat',$item)) ? $item['index_duplikat'] : null;
 
-                $inputan = $this->muatSatuInputanPegawai($id_jenis, $id_periode, $id_pegawai, $target_verifikasi);
+                $inputan = $this->muatSatuInputanPegawai($id_jenis, $id_periode, $id_pegawai, $index_duplikat, $target_verifikasi);
 
                 if (is_null($inputan))
                     continue;
@@ -180,7 +203,7 @@ class ApdDataController extends Controller
         }
     }
 
-    public function muatSatuInputanPegawai($id_jenis, $id_periode = null, $id_pegawai = "", $target_verifikasi = 0): array|bool|null
+    public function muatSatuInputanPegawai($id_jenis, $id_periode = null, $id_pegawai = "",$index_duplikat = null, $target_verifikasi = 0): array|bool|null
     {
         try {
             // jika parameter id pegawai kosong
@@ -192,17 +215,18 @@ class ApdDataController extends Controller
             if ($id_periode == null)
                 $id_periode = $this->ambilIdPeriodeInput();
 
+            $input = InputApd::query()
+                ->where('id_pegawai', '=', $id_pegawai)
+                ->where('id_jenis', '=', $id_jenis)
+                ->where('id_periode', '=', $id_periode);
+            
+            if(!is_null($index_duplikat))
+                $input = $input->where('index_duplikat', $index_duplikat);
+
             if ($target_verifikasi != 0)
-                $input = InputApd::where('id_pegawai', '=', $id_pegawai)
-                    ->where('id_jenis', '=', $id_jenis)
-                    ->where('id_periode', '=', $id_periode)
-                    ->where('verifikasi_status', $target_verifikasi)
-                    ->first();
-            else
-                $input = InputApd::where('id_pegawai', '=', $id_pegawai)
-                    ->where('id_jenis', '=', $id_jenis)
-                    ->where('id_periode', '=', $id_periode)
-                    ->first();
+                $input = $input->where('verifikasi_status', $target_verifikasi);
+
+            $input = $input->first();
 
 
             if (!is_null($input)) {
@@ -214,6 +238,7 @@ class ApdDataController extends Controller
                 // panggil untuk mambantu mengubah warna status
                 $sdc = new StatusDisplayController;
                 $nama_apd = (is_null(ApdList::where('id_apd', $input->id_apd)->first())) ? '-' : ApdList::where('id_apd', $input->id_apd)->first()->nama_apd;
+                
 
                 return [
                     'id_inputan' => $input->id_inputan,
@@ -221,7 +246,7 @@ class ApdDataController extends Controller
                     'nama_jenis' => ApdJenis::where('id_jenis', '=', $id_jenis)->first()->nama_jenis,
                     'id_apd' => $input->id_apd,
                     'nama_apd' => $nama_apd,
-                    'no_seri' => $input->no_seri,
+                    'no_seri' => ($input->no_seri) ? $input->no_seri : '-',
                     'size_apd' => ($input->size) ? $input->size : "-",
                     'data_terakhir_update' => $input->data_diupdate,
                     'verifikasi_terakhir_update' => (is_null($input->verifikasi_diupdate)) ? '-' : $input->verifikasi_diupdate,
@@ -231,12 +256,14 @@ class ApdDataController extends Controller
                     'enum_verifikasi' => $input->verifikasi_status,
                     'status_verifikasi' => $verifikasi_label,
                     'warna_verifikasi' => $sdc->ubahVerifikasiApdKeWarnaBootstrap($verifikasi_status),
-                    'status_kerusakan' => $this->ambilStatusKerusakan($id_jenis, $id_pegawai, $id_periode),
-                    'warna_kerusakan' => $sdc->ubahKondisiApdKeWarnaBootstrap($this->ambilStatusKerusakan($id_jenis, $id_pegawai, $id_periode)),
+                    'status_kerusakan' => $this->ambilStatusKerusakan($id_jenis, $index_duplikat, $id_pegawai, $id_periode),
+                    'warna_kerusakan' => $sdc->ubahKondisiApdKeWarnaBootstrap($this->ambilStatusKerusakan($id_jenis,$index_duplikat, $id_pegawai, $id_periode)),
                     'komentar_pengupload' => $input->komentar_pengupload,
                     'nama_verifikator' => $input->verifikasi_oleh,
                     'jabatan_verifikator' => $input->jabatan_verifikator,
-                    'komentar_verifikator' => $input->komentar_verifikator
+                    'komentar_verifikator' => $input->komentar_verifikator,
+                    'index_duplikat' => $input->index_duplikat,
+                    'keterangan_jenis_apd_template' => $input->keterangan_jenis_apd_template
                 ];
             }
 
@@ -247,11 +274,11 @@ class ApdDataController extends Controller
         }
     }
 
-    public function muatSatuInputanReupload($id_inputan)
+    public function muatSatuInputanReupload($id_reupload)
     {
         try {
 
-            $reupload = InputApdReupload::where('id_inputan', $id_inputan)->first();
+            $reupload = InputApdReupload::where('id_reupload', $id_reupload)->first();
 
             if (!is_null($reupload)) {
                 $kondisi = status::tryFrom($reupload->kondisi);
@@ -265,8 +292,13 @@ class ApdDataController extends Controller
                     $kondisi_warna = $sdc->ubahKondisiApdKeWarnaBootstrap($kondisi);
                 }
 
-                $inputan = InputApd::where('id_inputan', $id_inputan)->first();
-                $apd = ApdList::where('id_apd', $inputan->id_apd)->first();
+                $verifikasi_status = "";
+                $verifikasi_label = "";
+                $verifikasi_warna = "";
+                $this->ekstrakStatusVerifikasi(verif::tryFrom($reupload->verifikasi_status)->value, $verifikasi_label, $verifikasi_status);
+                $verifikasi_warna = $sdc->ubahVerifikasiApdKeWarnaBootstrap($verifikasi_status);
+
+                $apd = $reupload->inputan->apd;
                 if (!is_null($apd))
                     $nama_apd = $apd->nama_apd;
 
@@ -279,8 +311,11 @@ class ApdDataController extends Controller
                     'kondisi_enum' => $kondisi,
                     'kondisi_label' => $kondisi_label,
                     "kondisi_warna" => $kondisi_warna,
+                    'verifikasi_status' => $verifikasi_status,
+                    'verifikasi_warna' => $verifikasi_warna,
+                    'verifikasi_label' => $verifikasi_label,
                     "no_seri" => $reupload->no_seri,
-                    "image" => $this->siapkanGambarInputanBesertaPathnya($reupload->image, $inputan->id_pegawai, $inputan->id_jenis, $inputan->id_periode, true),
+                    "image" => $this->siapkanGambarInputanBesertaPathnya($reupload->image, $reupload->inputan->id_pegawai, $reupload->inputan->id_jenis, $reupload->inputan->id_periode, true),
                     "komentar_pengupload" => $reupload->komentar_pengupload,
                     "data_diupdate" => $reupload->data_diupdate
                 ];
@@ -294,6 +329,87 @@ class ApdDataController extends Controller
     }
 
     #region Method hitung capaian inputan
+
+    /**
+     * Hanya untuk ambil data yang nantinya data tsb akan dihitung oleh JS
+     */
+    public function kueriCapaianInputPegawaiSektoralUntukJS($id_periode = null, $id_penempatan = null, $id_wilayah = null)
+    {
+        try{
+
+            if ($id_periode == null)
+                $id_periode = PeriodeInputApd::where('aktif', true)->get()->first()->id_periode;
+
+            if($id_periode == null)
+                return response()->json([
+                    "status" => false,
+                    "message" => "Saat ini sedang tidak ada periode inputan APD.",
+                ]);
+
+            // fetch pegawai dengan id penempatan yang sama
+            $list_pegawai = Pegawai::query()
+                            ->join('penempatan','pegawai.id_penempatan','=','penempatan.id_penempatan')
+                            ->where('pegawai.aktif',true)
+                            ->where('pegawai.kalkulasi',true);
+
+            if(!is_null($id_penempatan))
+                $list_pegawai = $list_pegawai->where('pegawai.id_penempatan','like',$id_penempatan.'%');
+
+            if(!is_null($id_wilayah) && $id_wilayah != "semua")
+                $list_pegawai = $list_pegawai->where('penempatan.id_wilayah',$id_wilayah);
+
+            // fetch semua jabatan dari pegawai tsb untuk mengambil template
+            $list_jabatan = $list_pegawai->distinct('pegawai.id_jabatan')->pluck('pegawai.id_jabatan');
+
+            // untuk pegawai hanya ambil id nya saja untuk kalkulasi
+            $pegawais = $list_pegawai->pluck('pegawai.id_pegawai');
+            // $pegawais = $list_pegawai->pluck('pegawai.id_pegawai');
+
+            // fetch template terkait untuk di gunakan saat kalkulasi
+            $list_template = [];
+            foreach($list_jabatan as $j)
+            {
+                $list_template[] = [
+                    "jabatan" => $j,
+                    "template"=>$this->muatListInputApdDariTemplate($id_periode,$j)
+                ];
+            }
+
+            $list_inputan = InputApd::where('id_periode',$id_periode)
+                            ->whereIn('id_pegawai',$pegawais)
+                            ->get([
+                                'id_pegawai as pegawai',
+                                'id_jenis as jenis',
+                                'id_apd as apd',
+                                'verifikasi_status as verifikasi',
+                                'keterangan_jenis_apd_template as nama_jenis',
+                                'index_duplikat',
+                                'kondisi'
+                            ])
+                            ->toArray();
+
+            $list_pegawai = $list_pegawai->get(['pegawai.id_pegawai as id','pegawai.id_jabatan as jabatan','pegawai.id_penempatan as penempatan','penempatan.id_wilayah as wilayah'])->toArray();
+            
+            // return json agar bisa di tembak langsung oleh livewire component dan digunakan oleh js
+            return response()->json([
+                "status" => true,
+                "pegawai" => $list_pegawai,
+                "template" => $list_template,
+                "inputan" => $list_inputan,
+            ]);
+                                        
+
+        }
+        catch(Throwable $e)
+        {
+            error_log($e);
+            return response()->json([
+                "status" => false,
+                "message" => "Kesalahan saat memuat data dari database",
+                "error" => $e
+            ]);
+        }
+    }
 
     public function hitungCapaianInputPegawai($id_pegawai, int|array &$maks, int|array &$capaian, $id_periode = null, $target_verifikasi = 0)
     {
@@ -670,15 +786,15 @@ class ApdDataController extends Controller
             if ($id_periode == null) {
                 $periode = PeriodeInputApd::where('aktif', true)->get()->first();
                 if (is_null($periode))
+                {
                     return [];
+                }
                 $id_periode = $periode->id_periode;
             }
 
-            error_log("id_periode : " . $id_periode);
-
             // ambil template input apd dari database berdasarkan pivot table yang telah dibuat di model
             $list = $this->muatListInputApdDariTemplate($id_periode, $id_jabatan);
-            // return dd($list);
+
             // panggil controller untuk membantu menampilkan status di bootstrap
             $sdc = new StatusDisplayController;
 
@@ -688,11 +804,35 @@ class ApdDataController extends Controller
             // pengulangan untuk mengisi template beserta isinya yang akan ditampilkan
             foreach ($list as $item) {
 
-                $statusVerifikasi = $this->ambilStatusVerifikasi($item['id_jenis'], "", $id_periode);
+                // untuk jenis sama, namun apd nya beda
+                // tambahkan kata-kata baru untuk di tambahkan pada jenis apd saat ditampilkan di apdku
+                if(array_key_exists('index_duplikat',$item))
+                {
+                    // ambil merk apd pada urutan pertama
+                    try{
+                        $tambah = ApdList::where('id_apd',$item['opsi_apd'][0])->first()->merk;
+                    }
+                    catch(Throwable $e)
+                    {
+                        $tambah = $item['index_duplikat'];
+                    }
+
+                    // tambahkan nama tersebut
+                    $nama_jenis = ApdJenis::where('id_jenis', '=', $item['id_jenis'])->first()->nama_jenis . " (".$tambah.")";
+
+                    // ingat indexnya
+                    $index = $item['index_duplikat'];
+                }
+                else
+                {
+                    $nama_jenis = ApdJenis::where('id_jenis', '=', $item['id_jenis'])->first()->nama_jenis;
+                    $index = null;
+                }
+
+                $statusVerifikasi = $this->ambilStatusVerifikasi($item['id_jenis'], $index,"", $id_periode);
                 $warnaVerifikasi = $sdc->ubahVerifikasiApdKeWarnaBootstrap($statusVerifikasi->value);
-                $statusKerusakan = $this->ambilStatusKerusakan($item['id_jenis'], "", $id_periode);
+                $statusKerusakan = $this->ambilStatusKerusakan($item['id_jenis'], $index, "", $id_periode);
                 $warnaKerusakan = $sdc->ubahKondisiApdKeWarnaBootstrap($statusKerusakan);
-                $nama_jenis = ApdJenis::where('id_jenis', '=', $item['id_jenis'])->first()->nama_jenis;
 
                 array_push($template, [
                     'id_jenis' => $item['id_jenis'],
@@ -701,7 +841,8 @@ class ApdDataController extends Controller
                     'status_verifikasi' => $statusVerifikasi->label,
                     'warna_verifikasi' => $warnaVerifikasi,
                     'status_kerusakan' => $statusKerusakan,
-                    'warna_kerusakan' => $warnaKerusakan
+                    'warna_kerusakan' => $warnaKerusakan,
+                    'index_duplikat' => $index
                 ]);
             }
             // return dd([$template, $list]);
@@ -729,7 +870,6 @@ class ApdDataController extends Controller
             foreach ($opsi_apd as $apd) {
                 // ambil id apd yang akan dijadikan template dan diambil data yang telah diatur oleh admin
                 $id_apd = $apd;
-                error_log('id dari opsi yang dicari : ' . $id_apd);
 
                 // ambil data tersebut
                 $model = ApdList::where('id_apd', '=', $id_apd)->first();
@@ -742,7 +882,6 @@ class ApdDataController extends Controller
 
 
 
-                // gambar apd harus berupa array untuk mempermudah pengecekan
                 // saat admin tidak memberikan stock gambar apd
                 if (is_null($gambar_apd)) {
                     $gambar_apd = null;
@@ -829,20 +968,15 @@ class ApdDataController extends Controller
 
         try {
 
-            error_log('id wilayah ' . $id_wilayah);
 
-            error_log('buat list sektor');
             // buat daftar seluruh sektor yang ada di id_wilayah tsb
             $list_sektor = Penempatan::where('id_wilayah', '=', $id_wilayah)->where('keterangan', '=', 'sektor')->pluck('id_penempatan')->toArray();
-            error_log('list sektor = ' . count($list_sektor));
 
             // siapkan array untuk menampung data yang akan di return
             $data = array();
 
-            error_log('pengulangan untuk mengambil data di tiap pos');
             // pengulangan untuk menghitung berapa data inputan setiap sektor
             foreach ($list_sektor as $sektor) {
-                error_log('pengulangan untuk sektor ' . $sektor);
                 // ambil nama sektor sebagai judul tabel
                 $nama_sektor = Penempatan::find($sektor)->nama_penempatan;
                 $nomor_sektor = "";
@@ -856,11 +990,9 @@ class ApdDataController extends Controller
                 $list_pos = Penempatan::where('id_penempatan', 'like', $sektor . '.%')->where('keterangan', '=', 'pos')->pluck('id_penempatan')->toArray();
                 array_push($list_pos, $sektor);
                 $data_pos = array();
-                error_log('jumlah pos ' . count($list_pos));
 
                 #region hitung jumlah karyawan yang perlu melakukan input apd pada tiap pos
                 foreach ($list_pos as $pos) {
-                    error_log('pengulangan untuk pos ' . $pos);
                     $nama_pos = ($pos == $sektor) ? 'Staff / Non-Pos' : Penempatan::find($pos)->nama_penempatan;
                     $jumlah_asn = 0;
                     $jumlah_pjlp = 0;
@@ -868,26 +1000,21 @@ class ApdDataController extends Controller
                     $yang_telah_diinput = 0;
                     $yang_telah_diverif = 0;
                     $seluruh_pegawai = Pegawai::where('id_penempatan', '=', $pos)->get();
-                    error_log('jumlah pegawai di pos ' . $pos . ' ' . count($seluruh_pegawai));
+
                     foreach ($seluruh_pegawai as $pegawai) {
-                        error_log('mulai menghitung untuk pegawai ' . $pegawai->nama_pegawai . ' dengan jabatan ' . $pegawai->id_jabatan);
                         try {
                             $template = $this->muatListInputApdDariTemplate($id_periode, $pegawai->id_jabatan);
-                            error_log('template is empty ' . is_null($template));
                         } catch (Throwable $e) {
                             $template = null;
-                            error_log('template kosong');
                         }
 
                         if (!is_null($template)) {
                             // jika pegawai tsb merupakan pjlp
                             if ($pegawai->id_jabatan == 'L001') {
-                                error_log('pegawai pjlp');
                                 $jumlah_pjlp++;
                             }
                             // jika pegawi tsb bukan pjlp
                             else {
-                                error_log('pegawai asn');
                                 $jumlah_asn++;
                             }
 
@@ -907,14 +1034,8 @@ class ApdDataController extends Controller
                             }
                         }
 
-                        error_log('jumlah asn : ' . $jumlah_asn);
-                        error_log('jumlah pjlp : ' . $jumlah_pjlp);
-                        error_log('yang harus diinput : ' . $yang_harus_diinput);
-                        error_log('yang telah diinput : ' . $yang_telah_diinput);
-                        error_log('yang telah diverif : ' . $yang_telah_diverif);
                     }
 
-                    error_log('masukan list ke data pos');
                     // masukan data tersebut kedalam array untuk di push ke array data pos
                     array_push($data_pos, array(
                         'id_pos' => $pos,
@@ -928,7 +1049,6 @@ class ApdDataController extends Controller
                 }
                 #endregion
 
-                error_log('rangkum semua data tersebut');
                 array_push($data, [
                     'nama_sektor' => $nama_sektor,
                     'nomor_sektor' => $nomor_sektor,
@@ -998,7 +1118,6 @@ class ApdDataController extends Controller
 
         try {
             // ambil id penempatan berdasarkan tingkat yang setara
-            error_log('ambil id penempatan');
             $tingkat_penempatan = Penempatan::find($penempatan)->keterangan;
 
             $penempatan_ids = null;
@@ -1013,8 +1132,6 @@ class ApdDataController extends Controller
             } elseif ($tingkat_penempatan == "dinas") {
                 $penempatan_ids = Penempatan::where('id_penempatan', 'like', '#' . filter_var($penempatan, FILTER_SANITIZE_NUMBER_INT) . '%')->get()->pluck('id_penempatan');
             }
-            error_log('tingkat penempatan : ' . $tingkat_penempatan);
-            error_log('id penempatan yang dikumpulkan : ' . $penempatan_ids);
             /**
              * Data ukuran untuk di return, struktur :
              *  collection $data_ukuran =>[
@@ -1049,20 +1166,16 @@ class ApdDataController extends Controller
                             $pegawai->push($result);
                 }
             }
-            error_log('jumlah pegawai yang di dapat : ' . $pegawai->count());
 
             // cek setiap data ukuran pada model pegawai dari tiap pegawai yang diambil
             foreach ($pegawai as $p) {
-                error_log('cek pegawai');
                 // jika mereka belum pernah mengisi
                 if (is_null($p->ukuran))
                     continue;
 
-                error_log('pegawai pernah mengisi dengan nama ' . $p->nama);
 
                 // jika pegawai pernah mengisi inputan ukuran, lakukan pengulangan untuk setiap ukuran yang diinput
                 foreach ($p->ukuran as $key => $ukuran_apd_pegawai) {
-                    error_log('mulai cek inputan untuk key ' . $key);
                     // jika key pada inputan berupa tanggal, lewati
                     if ($key == "tanggal")
                         continue;
@@ -1196,7 +1309,6 @@ class ApdDataController extends Controller
     {
         if ($tanggal == null) {
             if ($test) {
-                error_log('test true');
                 return PeriodeInputApd::get()->first()->id_periode;
             }
 
@@ -1284,7 +1396,7 @@ class ApdDataController extends Controller
         }
     }
 
-    public function ambilStatusVerifikasi($id_jenis, $id_pegawai = "", $id_periode = null)
+    public function ambilStatusVerifikasi($id_jenis, $index_duplikat = null, $id_pegawai = "", $id_periode = null)
     {
         try {
 
@@ -1296,7 +1408,17 @@ class ApdDataController extends Controller
                 $id_periode = PeriodeInputApd::where('aktif', true)->get()->first()->id_periode;
             }
 
-            return verif::tryFrom(InputApd::where('id_pegawai', '=', $id_pegawai)->where('id_jenis', '=', $id_jenis)->where('id_periode', '=', $id_periode)->first()->verifikasi_status);
+            $input = InputApd::query()
+                ->where('id_pegawai', '=', $id_pegawai)
+                ->where('id_jenis', '=', $id_jenis)
+                ->where('id_periode', '=', $id_periode);
+            
+            if(!is_null($index_duplikat))
+                $input = $input->where('index_duplikat', $index_duplikat);
+
+            $input = $input->first();
+
+            return verif::tryFrom($input->verifikasi_status);
         } catch (Throwable $e) {
             // error_log("Gagal mengambil status verifikasi untuk id jenis  '" . $id_jenis . "' " . $e);
             // report("Gagal mengambil status verifikasi untuk id jenis  '" . $id_jenis . "' " . $e);
@@ -1304,7 +1426,7 @@ class ApdDataController extends Controller
         }
     }
 
-    public function ambilStatusKerusakan($id_jenis, $id_pegawai = "", $id_periode = null)
+    public function ambilStatusKerusakan($id_jenis, $index_duplikat = null, $id_pegawai = "", $id_periode = null)
     {
         try {
 
@@ -1316,12 +1438,24 @@ class ApdDataController extends Controller
                 $id_periode = PeriodeInputApd::where('aktif', true)->get()->first()->id_periode;
             }
 
-            $inputan = InputApd::where('id_pegawai', '=', $id_pegawai)->where('id_jenis', '=', $id_jenis)->where('id_periode', '=', $id_periode)->first();
+            $input = InputApd::query()
+                ->where('id_pegawai', '=', $id_pegawai)
+                ->where('id_jenis', '=', $id_jenis)
+                ->where('id_periode', '=', $id_periode);
 
-            if (is_null($inputan))
+            
+            if(!is_null($index_duplikat))
+            {
+                $input = $input->where('index_duplikat', $index_duplikat);
+
+            }
+
+            $input = $input->first();
+
+            if (is_null($input))
                 throw new Exception("data yang dicari tidak ada atau user belum input apd tersebut");
 
-            $status = status::tryFrom($inputan->kondisi);
+            $status = status::tryFrom($input->kondisi);
 
             if (is_null($status))
                 throw new Exception("status apd yang dicari tidak ada");
@@ -1406,6 +1540,92 @@ class ApdDataController extends Controller
             $time = now();
             error_log('Apd Data Controller error (' . $time . ') : kesalahan saat admin verifikasi inputan ' . $e);
             Log::error('Apd Data Controller error (' . $time . ') : kesalahan saat admin verifikasi inputan ' . $e);
+            return false;
+        }
+    }
+
+    public function adminVerifikasiInputanReupload($id_reupload, $komentar = '', $id_admin = null) : bool
+    {
+        try{
+
+            if (is_null($id_admin))
+                $admin = Auth::user();
+            else
+                $admin = Admin::find($id_admin);
+
+            if (is_null($admin))
+                throw new Exception("Admin tidak dapat ditemukan");
+
+            $reupload = InputApdReupload::where('id_reupload',$id_reupload)->where('selesai',null)->first();
+
+            if (is_null($reupload))
+                throw new Exception('Tidak ditemukan inputan dengan id ' . $id_reupload);
+
+            $time = now();
+
+            $verifikator = '';
+            $jabatan = '';
+
+            if (!is_null($admin->id_pegawai) || !is_null($admin->id_pegawai_plt)) {
+                $verifikator = (!is_null($admin->id_pegawai_plt)) ? $admin->plt->nama : $admin->data->nama;
+                $jabatan = (!is_null($admin->id_pegawai_plt)) ? $admin->plt->jabatan->nama_jabatan : $admin->data->jabatan->nama_jabatan;
+            }
+
+            //cari inputan
+            $inputan = InputApd::find($reupload->id_inputan);
+
+            $inputan->id_apd = $reupload->id_apd;
+            $inputan->size = $reupload->size;
+            $inputan->no_seri = $reupload->no_seri;
+            $inputan->kondisi = $reupload->kondisi;
+            $inputan->komentar_pengupload = $reupload->komentar_pengupload;
+            $inputan->data_diupdate = $time;
+            $inputan->id_apd = $reupload->id_apd;
+            $inputan->data_diupdate = $reupload->terima;
+            $inputan->verifikasi_diupdate = $time;
+            $inputan->verifikasi_oleh = $verifikator;
+            $inputan->jabatan_verifikator = $jabatan;
+            $inputan->komentar_verifikator = $komentar;
+            $inputan->verifikasi_status = verif::terverikasi()->value;
+
+            if(!is_null($reupload->image))
+            {
+                $fc = new FileController;
+                // hapus gambar inputan sebelumnya
+                $gambar_inputan = explode("||",$inputan->image);
+                $path = $fc->buatPathFileApdUpload($inputan->id_pegawai,$inputan->id_jenis,$inputan->id_periode);
+                $path_reupload = $fc->buatPathFileApdUpload($inputan->id_pegawai,$inputan->id_jenis,$inputan->id_periode,true);
+
+                foreach($gambar_inputan as $gbr)
+                {
+                    File::delete(public_path('storage/'.$path.'/'.$gbr));
+                }
+
+                // masukan gambar dari folder reupload
+                $gambar_reupload = explode("||",$reupload->image);
+
+                foreach($gambar_reupload as $gbr)
+                {
+                    Storage::move($path_reupload.'/'.$gbr, $path.'/'.$gbr,);
+                }
+
+                $inputan->image = $reupload->image;
+                
+            }
+            
+            $inputan->save();
+            $reupload->selesai = $time;
+            $reupload->status_verifikasi = Verif::terverifikasi()->value;
+            $reupload->save();
+
+            return true;
+
+        }
+        catch(Throwable $e)
+        {
+            $time = now();
+            error_log('Apd Data Controller error (' . $time . ') : kesalahan saat admin verifikasi inputan reupload ' . $e);
+            Log::error('Apd Data Controller error (' . $time . ') : kesalahan saat admin verifikasi inputan reupload ' . $e);
             return false;
         }
     }

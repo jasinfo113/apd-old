@@ -100,26 +100,22 @@ class KendaliProgress extends Component
             $target_penempatan = Auth::user()->id_penempatan;
             $tipe_admin = Auth::user()->tipe;
 
-            array_push($this->opsi_dropdown_wilayah, [
-                "value" => 'semua', "text" => 'Semua Wilayah'
-            ]);
-            array_push($this->opsi_dropdown_penempatan, [
-                "value" => 'semua', "text" => 'Semua Penempatan'
-            ]);
+            
 
             if ($tipe_admin == "Admin Dinas") {
+                array_push($this->opsi_dropdown_wilayah, [
+                "value" => 'semua', "text" => 'Semua Wilayah'
+                ]);
+            array_push($this->opsi_dropdown_penempatan, [
+                "value" => 'semua', "text" => 'Semua Penempatan'
+                ]);
                 $fetch_wilayah = Wilayah::all();
                 $this->tampil_dropdown_penempatan = false;
             } elseif ($tipe_admin == "Admin Sudin") {
                 $this->tampil_dropdown_wilayah = false;
                 $this->model_dropdown_wilayah = Auth::user()->data->penempatan->id_wilayah;
                 $fetch_penempatan = Penempatan::where('id_wilayah', Auth::user()->data->penempatan->id_wilayah)->get()->all();
-            } elseif ($tipe_admin == "Admin Subcc") {
-                $this->tampil_dropdown_wilayah = false;
-                $this->model_dropdown_wilayah = Auth::user()->data->penempatan->id_wilayah;
-                $this->opsi_dropdown_penempatan = [];
-                $fetch_penempatan = Penempatan::where('id_wilayah', Auth::user()->data->penempatan->id_wilayah)->get()->all();
-            } elseif ($tipe_admin == "Admin Pusdik") {
+            }  elseif ($tipe_admin == "Admin Pusdik") {
                 $this->tampil_dropdown_wilayah = false;
                 $this->model_dropdown_wilayah = Auth::user()->data->penempatan->id_wilayah;
                 $this->opsi_dropdown_penempatan = [];
@@ -133,12 +129,18 @@ class KendaliProgress extends Component
                 $this->tampil_dropdown_wilayah = false;
                 $this->model_dropdown_wilayah = Auth::user()->data->penempatan->id_wilayah;
                 $this->opsi_dropdown_penempatan = [];
-                $fetch_penempatan = Penempatan::where('id_wilayah', Auth::user()->data->penempatan->id_wilayah)->get()->all();
+                $penempatan = Auth::user()->data->id_penempatan;
+                $fetch_penempatan = Penempatan::where('id_penempatan', $penempatan)->orWhere('id_parent_penempatan',$penempatan)->get()->all();
             } elseif ($tipe_admin == "Admin Sektor") {
                 $this->tampil_dropdown_wilayah = false;
                 $this->model_dropdown_wilayah = Auth::user()->data->penempatan->id_wilayah;
                 $this->opsi_dropdown_penempatan = [];
                 $fetch_penempatan = Penempatan::where('id_penempatan', 'like', $target_penempatan . '%')->get()->all();
+            } elseif ($tipe_admin == "Admin Subcc") {
+                $this->tampil_dropdown_wilayah = false;
+                $this->model_dropdown_wilayah = Auth::user()->data->penempatan->id_wilayah;
+                $this->opsi_dropdown_penempatan = [];
+                $fetch_penempatan = Penempatan::where('id_penempatan', '=', $target_penempatan )->get()->all();
             } else {
                 throw new Exception("Tidak ada kondisi yang sesuai dengan tipe admin untuk akun dengan id " . Auth::user()->id);
             }
@@ -176,8 +178,6 @@ class KendaliProgress extends Component
 
     public function kueriPegawai()
     {
-        error_log('kueri pegawai start');
-
         try{
 
 
@@ -201,64 +201,31 @@ class KendaliProgress extends Component
         {
             error_log($e);
         }
-        error_log('kueri pegawai end');
         return;
 
     }
 
     public function hitungCapaian()
     {
-        error_log('capaian start');
 
-        $this->error_time_capaian = null;
-        $this->value_max_capaian = 0;
-        $this->value_terinput_capaian = 0;
-        $this->value_terverif_capaian = 0;
-
-        try {
-
-            if(count($this->list_pegawai) < 1)
-                return;
 
             $adc = new ApdDataController;
 
-            foreach ($this->list_pegawai as $pegawai) {
-                $maks = 0;
-                $terinput = 0;
-                $terverif = 0;
-                $adc->hitungCapaianInputPegawai($pegawai->id_pegawai, $maks, $terinput, null);
-                $adc->hitungCapaianInputPegawai($pegawai->id_pegawai, $maks, $terverif, null, 3);
+            $data = $adc->kueriCapaianInputPegawaiSektoralUntukJS($this->id_periode_berjalan,$this->model_dropdown_penempatan,$this->model_dropdown_wilayah);
 
-                $this->value_max_capaian += $maks;
-                $this->value_terinput_capaian += $terinput;
-                $this->value_terverif_capaian += $terverif;
-            }
-
-            error_log('value max ' . $this->value_max_capaian);
-        } catch (Throwable $e) {
-            $this->error_time_capaian = now();
-            $this->value_max_capaian = 0;
-            $this->value_terinput_capaian = 0;
-            $this->value_terverif_capaian = 0;
-            error_log('Page @ Dashboard Progress APD Admin ref (' . $this->error_time_capaian . ') : Kesalahan saat hitung capaian ' . $e);
-            Log::error('Page @ Dashboard Progress APD Admin ref (' . $this->error_time_capaian . ') : Kesalahan saat hitung capaian ' . $e);
-        }
-
-        error_log('capaian end');
-        return;
+            $this->dispatchBrowserEvent('JSWorkerCall-progress', ['data'=>$data]);
 
 
     }
 
     public function hitungRangkumanKeberadaan()
     {
-        error_log('keberadaan start');
 
         $this->error_time_keberadaan = null;
         $this->value_keberadaan_ada = 0;
         $this->value_keberadaan_belum = 0;
         $this->value_keberadaan_hilang = 0;
-
+        return;
         try {
 
             if(count($this->list_pegawai) < 1)
@@ -279,7 +246,6 @@ class KendaliProgress extends Component
             error_log('Page @ Dashboard Progress APD Admin ref (' . $this->error_time_keberadaan . ') : Kesalahan saat hitung keberadaan ' . $e);
             Log::error('Page @ Dashboard Progress APD Admin ref (' . $this->error_time_keberadaan . ') : Kesalahan saat hitung keberadaan ' . $e);
         }
-        error_log('keberadaan end');
         return;
 
 
@@ -287,14 +253,13 @@ class KendaliProgress extends Component
 
     public function hitungRangkumanKerusakan()
     {
-        error_log('rangkuman start');
 
         $this->error_time_kerusakan = null;
         $this->value_kerusakan_baik = 0;
         $this->value_kerusakan_ringan = 0;
         $this->value_kerusakan_sedang = 0;
         $this->value_kerusakan_berat = 0;
-
+        return;
         try {
 
             if(count($this->list_pegawai) < 1)
@@ -317,7 +282,6 @@ class KendaliProgress extends Component
             error_log('Page @ Dashboard Progress APD Admin ref (' . $this->error_time_kerusakan . ') : Kesalahan saat hitung keberadaan ' . $e);
             Log::error('Page @ Dashboard Progress APD Admin ref (' . $this->error_time_kerusakan . ') : Kesalahan saat hitung keberadaan ' . $e);
         }
-        error_log('rangkuman end');
         return;
 
 
@@ -373,11 +337,7 @@ class KendaliProgress extends Component
     {
         
         $this->emit('tabelGantiPenempatan', [$this->model_dropdown_wilayah, $this->model_dropdown_penempatan]);
-        $this->kueriPegawai();
         $this->hitungCapaian();
-        $this->hitungRangkumanKeberadaan();
-        $this->hitungRangkumanKerusakan();
-        error_log('dropdown penempatan');
         return;
     }
     #endregion
